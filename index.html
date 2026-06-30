@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Habit Tracker</title>
+<style>
+  :root {
+    --bg: #0f0f13;
+    --surface: #1a1a24;
+    --surface2: #22222f;
+    --border: #2e2e3e;
+    --accent: #7c6aff;
+    --accent2: #a78bfa;
+    --green: #34d399;
+    --red: #f87171;
+    --text: #e2e8f0;
+    --muted: #6b7280;
+    --radius: 12px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+
+  h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.5px; margin-bottom: 4px; }
+  .subtitle { color: var(--muted); font-size: 0.85rem; margin-bottom: 28px; }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 4px;
+    margin-bottom: 24px;
+    width: fit-content;
+  }
+  .tab {
+    padding: 8px 20px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 0.88rem;
+    font-weight: 500;
+    transition: all 0.2s;
+  }
+  .tab.active { background: var(--accent); color: #fff; }
+
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    margin-bottom: 18px;
+  }
+
+  /* ── Week Streak grid ── */
+  .streak-table { width: 100%; border-collapse: collapse; }
+
+  .streak-table th {
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-align: center;
+    padding: 0 4px 10px;
+    white-space: nowrap;
+  }
+  .streak-table th.habit-col { text-align: left; min-width: 110px; }
+
+  .streak-table td {
+    text-align: center;
+    padding: 6px 4px;
+    border-top: 1px solid var(--border);
+  }
+  .streak-table td.habit-name-cell {
+    text-align: left;
+    font-size: 0.88rem;
+    font-weight: 500;
+    padding-right: 12px;
+  }
+
+  /* Custom checkbox */
+  .cb-wrap { display: flex; justify-content: center; align-items: center; }
+  .cb-wrap input[type="checkbox"] { display: none; }
+  .cb-box {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    border: 2px solid var(--border);
+    background: var(--surface2);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.18s;
+    font-size: 0.85rem;
+    color: transparent;
+    user-select: none;
+  }
+  .cb-box:hover { border-color: var(--accent2); }
+  .cb-box.checked {
+    background: rgba(52,211,153,0.18);
+    border-color: var(--green);
+    color: var(--green);
+  }
+  .cb-box.future {
+    opacity: 0.3;
+    cursor: default;
+    pointer-events: none;
+  }
+  .cb-box.today-col { box-shadow: 0 0 0 2px var(--accent); }
+
+  /* streak count pill */
+  .streak-pill {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 20px;
+    background: rgba(124,106,255,0.15);
+    color: var(--accent2);
+    white-space: nowrap;
+  }
+
+  /* delete btn */
+  .delete-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 0.9rem;
+    padding: 4px 6px;
+    border-radius: 4px;
+    transition: color 0.2s;
+    vertical-align: middle;
+  }
+  .delete-btn:hover { color: var(--red); }
+
+  /* summary bar */
+  .week-summary {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+  .summary-stat { display: flex; flex-direction: column; gap: 2px; }
+  .summary-stat .val { font-size: 1.4rem; font-weight: 700; color: var(--accent2); }
+  .summary-stat .lbl { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* Add habit */
+  .add-row { display: flex; gap: 8px; margin-top: 18px; }
+  .add-row input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 10px 14px;
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .add-row input:focus { border-color: var(--accent); }
+  .add-row input::placeholder { color: var(--muted); }
+  .btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .btn:hover { opacity: 0.85; }
+
+  /* ── History ── */
+  .history-nav { display: flex; gap: 8px; margin-bottom: 16px; }
+  .history-nav button {
+    padding: 7px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 500;
+    transition: all 0.2s;
+  }
+  .history-nav button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .history-day-row {
+    display: flex;
+    align-items: flex-start;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+  }
+  .history-day-row:last-child { border-bottom: none; }
+  .history-date { width: 120px; font-size: 0.85rem; color: var(--muted); flex-shrink: 0; padding-top: 2px; }
+
+  .mini-dot {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    font-size: 0.65rem;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; flex-shrink: 0;
+  }
+  .dot-done { background: rgba(52,211,153,0.2); color: var(--green); }
+  .dot-miss { background: rgba(248,113,113,0.1); color: var(--red); }
+  .dot-future { background: var(--surface2); color: var(--muted); }
+
+  .week-row { padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .week-row:last-child { border-bottom: none; }
+  .week-label { font-size: 0.82rem; color: var(--muted); margin-bottom: 10px; }
+  .week-habit-line { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .week-habit-name { width: 130px; font-size: 0.85rem; flex-shrink: 0; }
+  .progress-bar-wrap { flex: 1; height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; border-radius: 4px; transition: width 0.4s; }
+  .week-pct { font-size: 0.75rem; color: var(--muted); width: 34px; text-align: right; }
+
+  @media (max-width: 520px) {
+    .streak-table th, .streak-table td { padding: 5px 2px; }
+    .streak-table th.habit-col { min-width: 80px; }
+    .cb-box { width: 22px; height: 22px; border-radius: 5px; font-size: 0.75rem; }
+    .history-date { width: 80px; font-size: 0.75rem; }
+    .week-habit-name { width: 90px; font-size: 0.78rem; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Habit Tracker</h1>
+<p class="subtitle" id="weekRangeLabel">Loading…</p>
+
+<div class="tabs">
+  <button class="tab active" onclick="showTab('streak', this)">Week Streak</button>
+  <button class="tab" onclick="showTab('history', this)">History</button>
+</div>
+
+<!-- WEEK STREAK -->
+<div id="tab-streak" class="section active">
+  <div class="card">
+    <div class="card-title">This Week</div>
+
+    <div class="week-summary" id="weekSummary"></div>
+
+    <div style="overflow-x:auto;">
+      <table class="streak-table" id="streakTable">
+        <thead id="streakHead"></thead>
+        <tbody id="streakBody"></tbody>
+      </table>
+    </div>
+
+    <div class="add-row">
+      <input type="text" id="newHabitInput" placeholder="Add a new habit…" maxlength="50"
+        onkeydown="if(event.key==='Enter') addHabit()"/>
+      <button class="btn" onclick="addHabit()">+ Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- HISTORY -->
+<div id="tab-history" class="section">
+  <div class="history-nav">
+    <button class="active" onclick="showHistory('days', this)">By Day</button>
+    <button onclick="showHistory('weeks', this)">By Week</button>
+  </div>
+  <div class="card">
+    <div id="historyContent"></div>
+  </div>
+</div>
+
+<script>
+// ── Storage ──────────────────────────────────────────────────────
+const STORE_KEY = 'habitTracker_v2';
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || defaultData(); }
+  catch { return defaultData(); }
+}
+function save(d) { localStorage.setItem(STORE_KEY, JSON.stringify(d)); }
+function defaultData() {
+  return { habits: [{ id: uid(), name: 'Meditation' }], log: {} };
+}
+function uid() { return Math.random().toString(36).slice(2, 10); }
+
+// ── Dates ────────────────────────────────────────────────────────
+function today() { return fmtDate(new Date()); }
+function fmtDate(d) { return d.toISOString().slice(0, 10); }
+function addDays(s, n) {
+  const d = new Date(s + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  return fmtDate(d);
+}
+function getMondayOf(s) {
+  const d = new Date(s + 'T00:00:00');
+  const diff = (d.getDay() === 0) ? -6 : 1 - d.getDay();
+  d.setDate(d.getDate() + diff);
+  return fmtDate(d);
+}
+function getWeekDays(mon) { return Array.from({ length: 7 }, (_, i) => addDays(mon, i)); }
+const DAY_SHORT = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+function prettyDate(s) {
+  const d = new Date(s + 'T00:00:00');
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+// ── State ────────────────────────────────────────────────────────
+let data = load();
+let currentHistoryMode = 'days';
+
+function ensureDay(dateStr) {
+  if (!data.log[dateStr]) data.log[dateStr] = {};
+}
+
+// ── Render: Week Streak ──────────────────────────────────────────
+function renderStreak() {
+  const t = today();
+  const monday = getMondayOf(t);
+  const days = getWeekDays(monday);
+  const sunday = days[6];
+
+  document.getElementById('weekRangeLabel').textContent =
+    prettyDate(monday) + ' – ' + prettyDate(sunday);
+
+  // Summary counts
+  const totalCells = data.habits.length * days.filter(d => d <= t).length;
+  const doneCells = data.habits.reduce((acc, h) =>
+    acc + days.filter(d => d <= t && data.log[d]?.[h.id] === true).length, 0);
+  const pct = totalCells ? Math.round(doneCells / totalCells * 100) : 0;
+
+  document.getElementById('weekSummary').innerHTML = `
+    <div class="summary-stat"><div class="val">${doneCells}</div><div class="lbl">Checked</div></div>
+    <div class="summary-stat"><div class="val">${totalCells - doneCells}</div><div class="lbl">Missed</div></div>
+    <div class="summary-stat"><div class="val">${pct}%</div><div class="lbl">This week</div></div>
+  `;
+
+  // Header row
+  const thead = document.getElementById('streakHead');
+  thead.innerHTML = '';
+  const hrow = document.createElement('tr');
+  hrow.innerHTML = `<th class="habit-col">Habit</th>` +
+    days.map((d, i) => {
+      const isT = d === t;
+      return `<th${isT ? ' style="color:var(--accent2)"' : ''}>${DAY_SHORT[i]}<br>
+        <span style="font-size:0.6rem;font-weight:400">${d.slice(5).replace('-','/')}</span></th>`;
+    }).join('') +
+    `<th style="text-align:center">Streak</th><th></th>`;
+  thead.appendChild(hrow);
+
+  // Body rows
+  const tbody = document.getElementById('streakBody');
+  tbody.innerHTML = '';
+
+  if (data.habits.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="${days.length + 3}" style="color:var(--muted);font-size:0.88rem;padding:12px 0">No habits yet. Add one below!</td></tr>`;
+    return;
+  }
+
+  data.habits.forEach(h => {
+    const tr = document.createElement('tr');
+
+    // Name cell
+    const nameTd = document.createElement('td');
+    nameTd.className = 'habit-name-cell';
+    nameTd.textContent = h.name;
+    tr.appendChild(nameTd);
+
+    // Checkbox cells
+    days.forEach(day => {
+      const isFuture = day > t;
+      const isToday = day === t;
+      const checked = data.log[day]?.[h.id] === true;
+
+      const td = document.createElement('td');
+      const box = document.createElement('div');
+      box.className = 'cb-wrap';
+
+      const cb = document.createElement('div');
+      cb.className = 'cb-box' +
+        (checked ? ' checked' : '') +
+        (isFuture ? ' future' : '') +
+        (isToday ? ' today-col' : '');
+      cb.textContent = checked ? '✓' : '';
+
+      if (!isFuture) {
+        cb.onclick = () => {
+          ensureDay(day);
+          data.log[day][h.id] = !data.log[day][h.id];
+          save(data);
+          renderStreak();
+        };
+      }
+
+      box.appendChild(cb);
+      td.appendChild(box);
+      tr.appendChild(td);
+    });
+
+    // Streak count (consecutive days done up to today)
+    const streakCount = calcStreak(h.id, t);
+    const streakTd = document.createElement('td');
+    streakTd.innerHTML = `<span class="streak-pill">${streakCount}d</span>`;
+    tr.appendChild(streakTd);
+
+    // Delete button
+    const delTd = document.createElement('td');
+    const delBtn = document.createElement('button');
+    delBtn.className = 'delete-btn';
+    delBtn.title = 'Delete habit';
+    delBtn.textContent = '✕';
+    delBtn.onclick = () => deleteHabit(h.id);
+    delTd.appendChild(delBtn);
+    tr.appendChild(delTd);
+
+    tbody.appendChild(tr);
+  });
+}
+
+function calcStreak(habitId, fromDate) {
+  let count = 0;
+  let d = fromDate;
+  while (true) {
+    if (data.log[d]?.[habitId] === true) {
+      count++;
+      d = addDays(d, -1);
+    } else { break; }
+  }
+  return count;
+}
+
+// ── Render: History ──────────────────────────────────────────────
+function renderHistory() {
+  const content = document.getElementById('historyContent');
+  content.innerHTML = '';
+  if (currentHistoryMode === 'days') renderDayHistory(content);
+  else renderWeekHistory(content);
+}
+
+function renderDayHistory(content) {
+  const allDays = Object.keys(data.log).sort().reverse();
+  if (allDays.length === 0 || data.habits.length === 0) {
+    content.innerHTML = '<p style="color:var(--muted);font-size:0.88rem">No history yet.</p>';
+    return;
+  }
+  allDays.forEach(day => {
+    const dayLog = data.log[day] || {};
+    const row = document.createElement('div');
+    row.className = 'history-day-row';
+
+    const dateEl = document.createElement('div');
+    dateEl.className = 'history-date';
+    dateEl.textContent = day === today() ? 'Today' : prettyDate(day);
+
+    const habitsWrap = document.createElement('div');
+    habitsWrap.style.flex = '1';
+
+    data.habits.forEach(h => {
+      const done = dayLog[h.id] === true;
+      const isFuture = day > today();
+      const line = document.createElement('div');
+      line.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:0.85rem;';
+      const dotClass = isFuture ? 'dot-future' : done ? 'dot-done' : 'dot-miss';
+      const sym = isFuture ? '·' : done ? '✓' : '✗';
+      line.innerHTML = `<div class="mini-dot ${dotClass}">${sym}</div><span>${escHtml(h.name)}</span>`;
+      habitsWrap.appendChild(line);
+    });
+
+    row.appendChild(dateEl);
+    row.appendChild(habitsWrap);
+    content.appendChild(row);
+  });
+}
+
+function renderWeekHistory(content) {
+  const allDays = Object.keys(data.log).sort();
+  if (allDays.length === 0 || data.habits.length === 0) {
+    content.innerHTML = '<p style="color:var(--muted);font-size:0.88rem">No history yet.</p>';
+    return;
+  }
+  const mondays = [...new Set(allDays.map(getMondayOf))].sort().reverse();
+  const t = today();
+
+  mondays.forEach(monday => {
+    const days = getWeekDays(monday);
+    const row = document.createElement('div');
+    row.className = 'week-row';
+
+    const lbl = document.createElement('div');
+    lbl.className = 'week-label';
+    const isThisWeek = monday === getMondayOf(t);
+    lbl.textContent = (isThisWeek ? 'This week — ' : '') +
+      prettyDate(monday) + ' – ' + prettyDate(days[6]);
+    row.appendChild(lbl);
+
+    data.habits.forEach(h => {
+      const pastDays = days.filter(d => d <= t);
+      const done = pastDays.filter(d => data.log[d]?.[h.id] === true).length;
+      const pct = pastDays.length ? Math.round(done / pastDays.length * 100) : 0;
+      const barColor = pct >= 70 ? 'var(--green)' : pct >= 40 ? '#fbbf24' : 'var(--red)';
+
+      const line = document.createElement('div');
+      line.className = 'week-habit-line';
+      line.innerHTML = `
+        <div class="week-habit-name">${escHtml(h.name)}</div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill" style="width:${pct}%;background:${barColor}"></div>
+        </div>
+        <div class="week-pct">${pct}%</div>
+      `;
+      row.appendChild(line);
+    });
+
+    content.appendChild(row);
+  });
+}
+
+// ── Actions ──────────────────────────────────────────────────────
+function addHabit() {
+  const input = document.getElementById('newHabitInput');
+  const name = input.value.trim();
+  if (!name) return;
+  data.habits.push({ id: uid(), name });
+  save(data);
+  input.value = '';
+  renderStreak();
+}
+
+function deleteHabit(id) {
+  if (!confirm('Delete this habit? History entries are kept but hidden.')) return;
+  data.habits = data.habits.filter(h => h.id !== id);
+  save(data);
+  renderStreak();
+}
+
+// ── Tabs ─────────────────────────────────────────────────────────
+function showTab(name, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'history') renderHistory();
+}
+
+function showHistory(mode, btn) {
+  currentHistoryMode = mode;
+  document.querySelectorAll('.history-nav button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderHistory();
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Init ─────────────────────────────────────────────────────────
+renderStreak();
+</script>
+</body>
+</html>
