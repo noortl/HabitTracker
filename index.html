@@ -431,15 +431,20 @@ function renderStreak() {
   document.getElementById('weekRangeLabel').textContent =
     prettyDate(monday) + ' – ' + prettyDate(sunday);
 
-  // Summary counts
-  const totalCells = data.habits.length * days.filter(d => d <= t).length;
-  const doneCells = data.habits.reduce((acc, h) =>
-    acc + days.filter(d => d <= t && data.log[d]?.[h.id] === true).length, 0);
-  const pct = totalCells ? Math.round(doneCells / totalCells * 100) : 0;
+  // Summary counts — based on each habit's weekly goal
+  let totalGoal = 0, doneCells = 0;
+  data.habits.forEach(h => {
+    const goal = h.weeklyGoal || 7;
+    const done = days.filter(d => data.log[d]?.[h.id] === true).length;
+    totalGoal += goal;
+    doneCells += Math.min(done, goal);
+  });
+  const missedCells = Math.max(0, totalGoal - doneCells);
+  const pct = totalGoal ? Math.round(doneCells / totalGoal * 100) : 0;
 
   document.getElementById('weekSummary').innerHTML = `
     <div class="summary-stat"><div class="val">${doneCells}</div><div class="lbl">Checked</div></div>
-    <div class="summary-stat"><div class="val">${totalCells - doneCells}</div><div class="lbl">Missed</div></div>
+    <div class="summary-stat"><div class="val">${missedCells}</div><div class="lbl">Missed</div></div>
     <div class="summary-stat"><div class="val">${pct}%</div><div class="lbl">This week</div></div>
   `;
 
