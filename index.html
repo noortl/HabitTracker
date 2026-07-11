@@ -143,6 +143,77 @@
     white-space: nowrap;
   }
 
+  /* weekly goal badge */
+  .goal-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 20px;
+    border: 1px dashed var(--border);
+    color: var(--muted);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.2s, color 0.2s;
+    user-select: none;
+  }
+  .goal-badge:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  /* goal progress pill */
+  .goal-progress {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .goal-hit   { background: rgba(52,211,153,0.18); color: var(--green); }
+  .goal-close { background: rgba(251,191,36,0.18); color: #fbbf24; }
+  .goal-low   { background: rgba(248,113,113,0.12); color: var(--red); }
+
+  /* inline goal editor popover */
+  .goal-popover {
+    position: fixed;
+    z-index: 999;
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 12px 14px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 180px;
+  }
+  .goal-popover.open { display: flex; }
+  .goal-popover label { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+  .goal-popover .row { display: flex; align-items: center; gap: 8px; }
+  .goal-spin {
+    width: 52px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    padding: 6px 8px;
+    font-size: 0.9rem;
+    text-align: center;
+    outline: none;
+  }
+  .goal-spin:focus { border-color: var(--accent); }
+  .goal-save {
+    flex: 1;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
   /* delete btn */
   .delete-btn {
     background: none;
@@ -260,6 +331,15 @@
   <button class="tab" onclick="showTab('history', this)">History</button>
 </div>
 
+<!-- Goal popover -->
+<div class="goal-popover" id="goalPopover">
+  <label>Times per week</label>
+  <div class="row">
+    <input class="goal-spin" type="number" id="goalInput" min="1" max="7" value="7"/>
+    <button class="goal-save" onclick="saveGoal()">Save</button>
+  </div>
+</div>
+
 <!-- WEEK STREAK -->
 <div id="tab-streak" class="section active">
   <div class="card">
@@ -303,13 +383,18 @@ function load() {
 }
 function save(d) { localStorage.setItem(STORE_KEY, JSON.stringify(d)); }
 function defaultData() {
-  return { habits: [{ id: uid(), name: 'Meditation' }], log: {} };
+  return { habits: [{ id: uid(), name: 'Meditation', weeklyGoal: 7 }], log: {} };
 }
 function uid() { return Math.random().toString(36).slice(2, 10); }
 
 // ── Dates ────────────────────────────────────────────────────────
 function today() { return fmtDate(new Date()); }
-function fmtDate(d) { return d.toISOString().slice(0, 10); }
+function fmtDate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 function addDays(s, n) {
   const d = new Date(s + 'T00:00:00');
   d.setDate(d.getDate() + n);
@@ -381,17 +466,23 @@ function renderStreak() {
   }
 
   data.habits.forEach(h => {
+    if (!h.weeklyGoal) h.weeklyGoal = 7;
     const tr = document.createElement('tr');
 
     // Name cell
     const nameTd = document.createElement('td');
     nameTd.className = 'habit-name-cell';
-    nameTd.textContent = h.name;
+    nameTd.innerHTML = `
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span>${escHtml(h.name)}</span>
+        <span class="goal-badge" onclick="openGoalPopover('${h.id}', ${h.weeklyGoal}, event)">
+          🎯 ${h.weeklyGoal}×/wk
+        </span>
+      </div>`;
     tr.appendChild(nameTd);
 
     // Checkbox cells
     days.forEach(day => {
-      const isFuture = day > t;
       const isToday = day === t;
       const checked = data.log[day]?.[h.id] === true;
 
@@ -402,29 +493,29 @@ function renderStreak() {
       const cb = document.createElement('div');
       cb.className = 'cb-box' +
         (checked ? ' checked' : '') +
-        (isFuture ? ' future' : '') +
         (isToday ? ' today-col' : '');
       cb.textContent = checked ? '✓' : '';
 
-      if (!isFuture) {
-        cb.onclick = () => {
-          ensureDay(day);
-          data.log[day][h.id] = !data.log[day][h.id];
-          save(data);
-          renderStreak();
-        };
-      }
+      cb.onclick = () => {
+        ensureDay(day);
+        data.log[day][h.id] = !data.log[day][h.id];
+        save(data);
+        renderStreak();
+      };
 
       box.appendChild(cb);
       td.appendChild(box);
       tr.appendChild(td);
     });
 
-    // Streak count (consecutive days done up to today)
-    const streakCount = calcStreak(h.id, t);
-    const streakTd = document.createElement('td');
-    streakTd.innerHTML = `<span class="streak-pill">${streakCount}d</span>`;
-    tr.appendChild(streakTd);
+    // Progress vs weekly goal
+    const doneSoFar = days.filter(d => d <= t && data.log[d]?.[h.id] === true).length;
+    const goal = h.weeklyGoal;
+    const pctOfGoal = Math.min(doneSoFar / goal, 1);
+    const progressClass = pctOfGoal >= 1 ? 'goal-hit' : pctOfGoal >= 0.5 ? 'goal-close' : 'goal-low';
+    const progressTd = document.createElement('td');
+    progressTd.innerHTML = `<span class="goal-progress ${progressClass}">${doneSoFar}/${goal}</span>`;
+    tr.appendChild(progressTd);
 
     // Delete button
     const delTd = document.createElement('td');
@@ -538,12 +629,50 @@ function renderWeekHistory(content) {
   });
 }
 
+// ── Goal popover ─────────────────────────────────────────────────
+let _goalHabitId = null;
+
+function openGoalPopover(habitId, currentGoal, event) {
+  event.stopPropagation();
+  _goalHabitId = habitId;
+  const pop = document.getElementById('goalPopover');
+  document.getElementById('goalInput').value = currentGoal;
+  const rect = event.target.getBoundingClientRect();
+  pop.style.top  = (rect.bottom + 6 + window.scrollY) + 'px';
+  pop.style.left = Math.min(rect.left, window.innerWidth - 210) + 'px';
+  pop.classList.add('open');
+}
+
+function saveGoal() {
+  const val = parseInt(document.getElementById('goalInput').value, 10);
+  if (!_goalHabitId || isNaN(val) || val < 1 || val > 7) return;
+  const h = data.habits.find(h => h.id === _goalHabitId);
+  if (h) { h.weeklyGoal = val; save(data); }
+  closeGoalPopover();
+  renderStreak();
+}
+
+function closeGoalPopover() {
+  document.getElementById('goalPopover').classList.remove('open');
+  _goalHabitId = null;
+}
+
+document.addEventListener('click', (e) => {
+  const pop = document.getElementById('goalPopover');
+  if (pop.classList.contains('open') && !pop.contains(e.target)) closeGoalPopover();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeGoalPopover();
+  if (e.key === 'Enter' && _goalHabitId) saveGoal();
+});
+
 // ── Actions ──────────────────────────────────────────────────────
 function addHabit() {
   const input = document.getElementById('newHabitInput');
   const name = input.value.trim();
   if (!name) return;
-  data.habits.push({ id: uid(), name });
+  data.habits.push({ id: uid(), name, weeklyGoal: 7 });
   save(data);
   input.value = '';
   renderStreak();
