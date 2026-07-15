@@ -132,6 +132,74 @@
   }
   .cb-box.today-col { box-shadow: 0 0 0 2px var(--accent); }
 
+  /* note icon */
+  .note-icon {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 0.85rem;
+    line-height: 1;
+    padding: 2px 3px;
+    border-radius: 4px;
+    transition: opacity 0.2s;
+    flex-shrink: 0;
+  }
+  .note-icon.has-note { opacity: 1; }
+  .note-icon.no-note  { opacity: 0.3; }
+  .note-icon:hover    { opacity: 1; }
+
+  /* note popover */
+  .note-popover {
+    position: fixed;
+    z-index: 1000;
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 12px 14px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    width: 240px;
+  }
+  .note-popover.open { display: flex; }
+  .note-popover label { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+  .note-textarea {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 0.85rem;
+    padding: 8px 10px;
+    resize: vertical;
+    min-height: 72px;
+    outline: none;
+    font-family: inherit;
+  }
+  .note-textarea:focus { border-color: var(--accent); }
+  .note-textarea::placeholder { color: var(--muted); }
+  .note-popover .row { display: flex; gap: 6px; }
+  .note-save {
+    flex: 1;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .note-clear {
+    background: var(--surface2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+
   /* streak count pill */
   .streak-pill {
     font-size: 0.7rem;
@@ -331,6 +399,16 @@
   <button class="tab" onclick="showTab('history', this)">History</button>
 </div>
 
+<!-- Note popover -->
+<div class="note-popover" id="notePopover">
+  <label>Note</label>
+  <textarea class="note-textarea" id="noteInput" placeholder="Add a note for this habit…" maxlength="300"></textarea>
+  <div class="row">
+    <button class="note-save" onclick="saveNote()">Save</button>
+    <button class="note-clear" onclick="clearNote()">Clear</button>
+  </div>
+</div>
+
 <!-- Goal popover -->
 <div class="goal-popover" id="goalPopover">
   <label>Times per week</label>
@@ -477,9 +555,12 @@ function renderStreak() {
     // Name cell
     const nameTd = document.createElement('td');
     nameTd.className = 'habit-name-cell';
+    const hasNote = !!(h.note && h.note.trim());
     nameTd.innerHTML = `
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
         <span>${escHtml(h.name)}</span>
+        <button class="note-icon ${hasNote ? 'has-note' : 'no-note'}"
+          onclick="openNotePopover('${h.id}', event)" title="${hasNote ? escHtml(h.note) : 'Add note'}">ℹ️</button>
         <span class="goal-badge" onclick="openGoalPopover('${h.id}', ${h.weeklyGoal}, event)">
           🎯 ${h.weeklyGoal}×/wk
         </span>
@@ -634,6 +715,44 @@ function renderWeekHistory(content) {
   });
 }
 
+// ── Note popover ─────────────────────────────────────────────────
+let _noteHabitId = null;
+
+function openNotePopover(habitId, event) {
+  event.stopPropagation();
+  closeGoalPopover();
+  _noteHabitId = habitId;
+  const h = data.habits.find(h => h.id === habitId);
+  document.getElementById('noteInput').value = h?.note || '';
+  const pop = document.getElementById('notePopover');
+  const rect = event.target.getBoundingClientRect();
+  pop.style.top  = (rect.bottom + 6 + window.scrollY) + 'px';
+  pop.style.left = Math.min(rect.left, window.innerWidth - 256) + 'px';
+  pop.classList.add('open');
+  setTimeout(() => document.getElementById('noteInput').focus(), 50);
+}
+
+function saveNote() {
+  if (!_noteHabitId) return;
+  const h = data.habits.find(h => h.id === _noteHabitId);
+  if (h) { h.note = document.getElementById('noteInput').value.trim(); save(data); }
+  closeNotePopover();
+  renderStreak();
+}
+
+function clearNote() {
+  if (!_noteHabitId) return;
+  const h = data.habits.find(h => h.id === _noteHabitId);
+  if (h) { h.note = ''; save(data); }
+  closeNotePopover();
+  renderStreak();
+}
+
+function closeNotePopover() {
+  document.getElementById('notePopover').classList.remove('open');
+  _noteHabitId = null;
+}
+
 // ── Goal popover ─────────────────────────────────────────────────
 let _goalHabitId = null;
 
@@ -663,12 +782,14 @@ function closeGoalPopover() {
 }
 
 document.addEventListener('click', (e) => {
-  const pop = document.getElementById('goalPopover');
-  if (pop.classList.contains('open') && !pop.contains(e.target)) closeGoalPopover();
+  const gp = document.getElementById('goalPopover');
+  if (gp.classList.contains('open') && !gp.contains(e.target)) closeGoalPopover();
+  const np = document.getElementById('notePopover');
+  if (np.classList.contains('open') && !np.contains(e.target)) closeNotePopover();
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeGoalPopover();
+  if (e.key === 'Escape') { closeGoalPopover(); closeNotePopover(); }
   if (e.key === 'Enter' && _goalHabitId) saveGoal();
 });
 
